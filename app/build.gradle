@@ -52,5 +52,7 @@ android {
 }
 
 dependencies {
+    // 바로 전달. compileSdk 34에서 쓸 수 있는 판이다.
+    implementation 'com.google.firebase:firebase-messaging:24.0.0'
     testImplementation 'junit:junit:4.13.2'
 }

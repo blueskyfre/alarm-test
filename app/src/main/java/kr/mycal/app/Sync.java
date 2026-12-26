@@ -55,6 +55,7 @@ final class Sync {
             }
             Store.synced(c, r.getBoolean("full"));
             if (!result.isEmpty()) Store.log(c, why + ": " + result);
+            Push.update(c, r.optJSONObject("push"), r.optBoolean("push_on"));
             return "";
         } catch (Api.ApiException e) {
             if (e.status == 401 && "device_unauthorized".equals(e.code)) {

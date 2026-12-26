@@ -12,6 +12,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.UserManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
@@ -113,6 +114,7 @@ public class RingService extends Service {
         Store.log(this, "'" + a.title + "' 울리기 시작 (" + (a.sound ? "소리+진동" : "진동만")
                 + ", 워치 " + a.watchSec + "초마다, " + a.offMin + "분 뒤 꺼짐)");
         handler.post(watchTick);
+        if (getSystemService(UserManager.class).isUserUnlocked()) Remote.start(this, a);
         handler.postDelayed(giveUp, a.offMin * 60_000L);
     }
 
@@ -160,6 +162,7 @@ public class RingService extends Service {
     }
 
     private void release() {
+        Remote.stop();
         handler.removeCallbacksAndMessages(null);
         if (player != null) {
             player.release();

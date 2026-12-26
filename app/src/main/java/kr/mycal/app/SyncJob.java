@@ -7,15 +7,17 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** 앱을 열지 않아도 약 30분마다 달력과 맞춘다. 휴대폰이 쉬는 중이면 안드로이드가 더 늦출 수 있다. */
+/** 앱을 열지 않아도 약 15분마다 달력과 맞춘다. 휴대폰이 쉬는 중이면 안드로이드가 더 늦출 수 있다. */
 public class SyncJob extends JobService {
     private static final int EVERY = 1;
     private static final int ONCE = 2;
+    private static final long EVERY_MS = 15 * 60_000L;    // 안드로이드가 허용하는 가장 짧은 간격
 
     static void start(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (Store.deviceKey(c).isEmpty() || js.getPendingJob(EVERY) != null) return;
-        js.schedule(job(c, EVERY).setPeriodic(30 * 60_000L).setPersisted(true).build());
+        JobInfo now = js.getPendingJob(EVERY);
+        if (Store.deviceKey(c).isEmpty() || (now != null && now.getIntervalMillis() == EVERY_MS)) return;
+        js.schedule(job(c, EVERY).setPeriodic(EVERY_MS).setPersisted(true).build());
     }
 
     /** 인터넷이 되는 대로 한 번 맞춘다. */

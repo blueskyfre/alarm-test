@@ -48,6 +48,18 @@ final class Api {
         return json(send("GET", "/api/v1/device-sync" + (cursor.isEmpty() ? "" : "?since=" + cursor), key, null));
     }
 
+    /** 바로 전달을 받을 주소를 알린다. */
+    static void push(String key, String token) throws IOException, JSONException {
+        send("POST", "/api/v1/device-push", key, new JSONObject().put("token", token).toString());
+    }
+
+    /** 알람이 울리는 중이거나 멈췄음을 알린다. PC에서 누른 것이 있으면 confirm이나 snooze를 준다. */
+    static String ring(String key, String alarm, String title, String info, boolean ringing) throws IOException, JSONException {
+        JSONObject o = new JSONObject().put("alarm_key", alarm).put("title", title).put("info", info).put("ringing", ringing);
+        JSONObject r = json(send("POST", "/api/v1/device-ring", key, o.toString()));
+        return r.isNull("command") ? null : r.getString("command");
+    }
+
     static Reply backup() throws IOException, JSONException {
         return send("GET", "/api/v1/backup", null, null);
     }

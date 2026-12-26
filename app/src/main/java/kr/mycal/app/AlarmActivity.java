@@ -153,7 +153,7 @@ public class AlarmActivity extends Activity {
                 v -> openSetting(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true));
         addCheck(card, "알람 음량이 0이 아님", this::volumeOn,
                 v -> openSetting(Settings.ACTION_SOUND_SETTINGS, false));
-        card.addView(ui.text("워치에서도 울리려면 Galaxy Wearable 앱의 알림 설정에서 '내 달력'을 켜 주세요.", 14, ui.sub, false), Ui.full(ui.dp(8)));
+        card.addView(ui.text("워치에서도 울리려면 Galaxy Wearable 앱의 알림 설정에서 'LinkCal'을 켜 주세요.", 14, ui.sub, false), Ui.full(ui.dp(8)));
         return card;
     }
 
@@ -281,6 +281,7 @@ public class AlarmActivity extends Activity {
         String text = !on ? "아직 연결하지 않았습니다. 연결해야 달력의 알람이 울립니다."
                 : "연결됨 · 마지막으로 맞춘 시각: " + (last == 0 ? "없음" : f.format(new Date(last)));
         long now = System.currentTimeMillis();
+        if (on) text += Push.ready(this) ? "\n바로 전달: 켜짐" : "\n바로 전달: 꺼짐 (약 15분마다 맞춥니다)";
         boolean off = on && Store.isOff(this, now);
         if (off) {
             long until = Store.offUntil(this);
@@ -376,7 +377,7 @@ public class AlarmActivity extends Activity {
     }
 
     private void copyLog() {
-        String text = "내 달력 앱 " + BuildConfig.VERSION_NAME + " / " + Build.MANUFACTURER + " " + Build.MODEL
+        String text = "LinkCal 앱 " + BuildConfig.VERSION_NAME + " / " + Build.MANUFACTURER + " " + Build.MODEL
                 + " / Android " + Build.VERSION.RELEASE
                 + "\n알림 " + mark(notificationsOn()) + ", 정확한 시각 " + mark(Scheduler.canExact(this))
                 + ", 잠금 화면 " + mark(fullScreenOn()) + ", 배터리 제외 " + mark(batteryFree())
@@ -384,7 +385,7 @@ public class AlarmActivity extends Activity {
                 + "\n" + link.getText()
                 + "\n\n[예약]\n" + booked.getText()
                 + "\n\n[기록]\n" + Store.logText(this);
-        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("내 달력 앱 기록", text));
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("LinkCal 앱 기록", text));
         Toast.makeText(this, "기록을 복사했습니다", Toast.LENGTH_SHORT).show();
     }
 
