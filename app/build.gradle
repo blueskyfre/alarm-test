@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GitHub에서 만들 때마다 번호가 올라가야 휴대폰에서 업데이트로 설치된다.
+def buildNo = (System.getenv('BUILD_NO') ?: '1').toInteger()
+
+android {
+    namespace 'kr.mycal.alarmtest'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'kr.mycal.alarmtest'
+        minSdk 28
+        targetSdk 34
+        versionCode buildNo
+        versionName "0.${buildNo}"
+    }
+
+    signingConfigs {
+        // 시험 앱 전용 서명. 정식 앱은 별도의 서명 파일을 비공개로 관리한다.
+        test {
+            storeFile file('test-only.jks')
+            storePassword 'alarmtest'
+            keyAlias 'alarmtest'
+            keyPassword 'alarmtest'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.test
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        // 시험 앱이므로 검사 경고 때문에 APK 생성이 멈추지 않게 한다.
+        checkReleaseBuilds false
+    }
+}
