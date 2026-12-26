@@ -6,21 +6,27 @@ plugins {
 def buildNo = (System.getenv('BUILD_NO') ?: '1').toInteger()
 
 android {
-    namespace 'kr.mycal.alarmtest'
+    namespace 'kr.mycal.app'
     compileSdk 34
 
     defaultConfig {
-        applicationId 'kr.mycal.alarmtest'
-        minSdk 28
+        applicationId 'kr.mycal.app'
+        minSdk 29
         targetSdk 34
         versionCode buildNo
-        versionName "0.${buildNo}"
+        versionName "1.${buildNo}"
+        // 업데이트 버튼이 새 버전을 찾는 저장소(소유자/이름)
+        buildConfigField 'String', 'REPO', "\"${System.getenv('GITHUB_REPOSITORY') ?: 'blueskyfre/alarm-test'}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     signingConfigs {
-        // 시험 앱 전용 서명. 정식 앱은 별도의 서명 파일을 비공개로 관리한다.
-        test {
-            storeFile file('test-only.jks')
+        // 혼자 쓰는 앱이라 서명을 저장소에 함께 둔다. 이 파일을 바꾸면 앱을 지우고 다시 설치해야 한다.
+        release {
+            storeFile file('sign.jks')
             storePassword 'alarmtest'
             keyAlias 'alarmtest'
             keyPassword 'alarmtest'
@@ -30,7 +36,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.test
+            signingConfig signingConfigs.release
         }
     }
 
@@ -40,7 +46,11 @@ android {
     }
 
     lint {
-        // 시험 앱이므로 검사 경고 때문에 APK 생성이 멈추지 않게 한다.
+        // 검사 경고 때문에 APK 생성이 멈추지 않게 한다.
         checkReleaseBuilds false
     }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }
