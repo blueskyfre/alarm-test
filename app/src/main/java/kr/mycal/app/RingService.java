@@ -113,6 +113,7 @@ public class RingService extends Service {
         }
         Store.log(this, "'" + a.title + "' 울리기 시작 (" + (a.sound ? "소리+진동" : "진동만")
                 + ", 워치 " + a.watchSec + "초마다, " + a.offMin + "분 뒤 꺼짐)");
+        handler.post(() -> RingActivity.show(this));
         handler.post(watchTick);
         if (getSystemService(UserManager.class).isUserUnlocked()) Remote.start(this, a);
         handler.postDelayed(giveUp, a.offMin * 60_000L);

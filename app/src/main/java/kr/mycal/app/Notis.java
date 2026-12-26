@@ -83,12 +83,17 @@ final class Notis {
         return new Notification.Action.Builder(null, label, pi).build();
     }
 
+    /** 알림의 어디를 눌러도 끄기 버튼이 있는 큰 화면이 열리게 한다. */
+    private static PendingIntent ringScreen(Context c) {
+        return PendingIntent.getActivity(c, 1,
+                new Intent(c, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     /** 알람이 울리는 동안 떠 있는 알림. 잠금 화면에 알람 화면을 띄운다. 워치에는 가지 않는다. */
     static Notification ringing(Context c, Alarm a) {
         int id = a == null ? 0 : a.id;
-        PendingIntent open = PendingIntent.getActivity(c, 1,
-                new Intent(c, RingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open = ringScreen(c);
         return base(c, CH_RING)
                 .setContentTitle(a == null ? "알람" : a.title)
                 .setContentText(a == null || a.info.isEmpty() ? "알람이 울리고 있습니다" : a.info)
@@ -116,6 +121,7 @@ final class Notis {
                 .setContentText((a.info.isEmpty() ? "" : a.info + " · ") + "확인을 누르면 멈춥니다")
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(ringScreen(c))
                 .setDeleteIntent(action(c, AlarmReceiver.SWIPED, a.id, "워치용 알림"))
                 .addAction(button(c, "확인", action(c, AlarmReceiver.CONFIRM, a.id, "워치용 알림")))
                 .addAction(button(c, "5분 뒤 다시", action(c, AlarmReceiver.SNOOZE, a.id, "워치용 알림")))

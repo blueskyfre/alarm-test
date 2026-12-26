@@ -60,6 +60,7 @@ public class AlarmActivity extends Activity {
         Notis.createChannels(this);
         build(state == null || state.getBoolean("sound", true));
         if (state == null && getIntent().getBooleanExtra("connect", false)) connect();
+        if (state == null && getIntent().getBooleanExtra("bigScreen", false)) askBigScreen();
     }
 
     @Override
@@ -149,6 +150,7 @@ public class AlarmActivity extends Activity {
                 v -> openSetting(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, true));
         addCheck(card, "잠금 화면에 알람 띄우기", this::fullScreenOn,
                 v -> openSetting(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, true));
+        addCheck(card, "쓰는 중에도 큰 화면으로 띄우기", () -> Settings.canDrawOverlays(this), v -> askBigScreen());
         addCheck(card, "배터리 절약에서 제외", this::batteryFree,
                 v -> openSetting(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true));
         addCheck(card, "알람 음량이 0이 아님", this::volumeOn,
@@ -196,8 +198,6 @@ public class AlarmActivity extends Activity {
 
         LinearLayout row2 = ui.row();
         row2.addView(ui.button("30분 뒤", ui.primary, 0xFFFFFFFF, v -> book("30분 시험", 1800, true)), Ui.wrap(0, 0));
-        row2.addView(ui.button("알림 10초 뒤", ui.tint, ui.onTint, v -> book("알림 시험", 10, false)),
-                Ui.wrap(ui.dp(8), 0));
         card.addView(row2, Ui.full(ui.dp(8)));
         cancelTests = ui.button("시험 취소", ui.danger, ui.onDanger, v -> cancelTests());
         card.addView(cancelTests, Ui.wrap(0, ui.dp(8)));
@@ -380,7 +380,7 @@ public class AlarmActivity extends Activity {
         String text = "LinkCal 앱 " + BuildConfig.VERSION_NAME + " / " + Build.MANUFACTURER + " " + Build.MODEL
                 + " / Android " + Build.VERSION.RELEASE
                 + "\n알림 " + mark(notificationsOn()) + ", 정확한 시각 " + mark(Scheduler.canExact(this))
-                + ", 잠금 화면 " + mark(fullScreenOn()) + ", 배터리 제외 " + mark(batteryFree())
+                + ", 잠금 화면 " + mark(fullScreenOn()) + ", 큰 화면 " + mark(Settings.canDrawOverlays(this)) + ", 배터리 제외 " + mark(batteryFree())
                 + ", 알람 음량 " + mark(volumeOn())
                 + "\n" + link.getText()
                 + "\n\n[예약]\n" + booked.getText()
@@ -426,6 +426,10 @@ public class AlarmActivity extends Activity {
                 openAppInfo();
             }
         }
+    }
+
+    private void askBigScreen() {
+        openSetting(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true);
     }
 
     private void openSetting(String action, boolean forThisApp) {

@@ -13,6 +13,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -90,7 +91,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
-        if (!Store.deviceKey(this).isEmpty()) Sync.request(this, "앱 열기", null);
+        if (RingService.currentAlarm() != null) RingActivity.show(this);
+        if (!Store.deviceKey(this).isEmpty()) {
+            Sync.request(this, "앱 열기", null);
+            offerBigScreen();
+        }
     }
 
     @Override
@@ -192,8 +197,20 @@ public class MainActivity extends Activity {
         asked = true;
         new AlertDialog.Builder(this)
                 .setTitle("이 휴대폰을 연결할까요?")
-                .setMessage("연결하면 달력의 알림과 알람이 이 휴대폰에서 울립니다.")
+                .setMessage("연결하면 달력의 알람이 이 휴대폰에서 울립니다.")
                 .setPositiveButton("연결", (d, w) -> startActivity(new Intent(this, AlarmActivity.class).putExtra("connect", true)))
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    /** 휴대폰을 쓰는 중에도 알람을 큰 화면으로 띄우려면 허용이 필요하다. 한 번만 물어본다. */
+    private void offerBigScreen() {
+        if (Settings.canDrawOverlays(this) || getPreferences(MODE_PRIVATE).getBoolean("askedBigScreen", false)) return;
+        getPreferences(MODE_PRIVATE).edit().putBoolean("askedBigScreen", true).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("알람을 큰 화면으로 띄울까요?")
+                .setMessage("지금은 휴대폰을 쓰는 중에 알람이 울리면 위쪽에 작은 메시지만 잠깐 나옵니다.\n\n다음 화면의 목록에서 LinkCal을 찾아 '다른 앱 위에 표시'를 켜면, 언제든 큰 '확인' 버튼이 나옵니다.")
+                .setPositiveButton("설정하기", (d, w) -> startActivity(new Intent(this, AlarmActivity.class).putExtra("bigScreen", true)))
                 .setNegativeButton("나중에", null)
                 .show();
     }
