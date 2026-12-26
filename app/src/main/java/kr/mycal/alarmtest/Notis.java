@@ -18,6 +18,7 @@ final class Notis {
     private static final String CH_RING = "ring";
     private static final String CH_WATCH = "watch";
     private static final String CH_NOTICE = "notice";
+    private static final String CH_MISSED = "missed";
 
     private Notis() { }
 
@@ -40,9 +41,13 @@ final class Notis {
         NotificationChannel notice = new NotificationChannel(CH_NOTICE, "일반 알림", NotificationManager.IMPORTANCE_HIGH);
         notice.enableVibration(true);
 
+        // 소리도 진동도 없이 알림 목록에만 남긴다.
+        NotificationChannel missed = new NotificationChannel(CH_MISSED, "확인하지 않은 알람", NotificationManager.IMPORTANCE_LOW);
+
         nm.createNotificationChannel(ring);
         nm.createNotificationChannel(watch);
         nm.createNotificationChannel(notice);
+        nm.createNotificationChannel(missed);
     }
 
     private static Notification.Builder base(Context c, String channel) {
@@ -120,8 +125,8 @@ final class Notis {
     }
 
     static void missed(Context c, Alarm a) {
-        c.getSystemService(NotificationManager.class).notify(MISSED_BASE + a.id, base(c, CH_NOTICE)
-                .setContentTitle("놓친 알람: " + a.title)
+        c.getSystemService(NotificationManager.class).notify(MISSED_BASE + a.id, base(c, CH_MISSED)
+                .setContentTitle("확인 안 함: " + a.title)
                 .setContentText("알람을 확인하지 못했습니다")
                 .setAutoCancel(true)
                 .build());

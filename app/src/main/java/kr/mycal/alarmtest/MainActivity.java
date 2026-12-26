@@ -33,6 +33,9 @@ import java.util.function.BooleanSupplier;
 
 /** 설정 점검, 시험 알람 예약, 기록 보기. */
 public class MainActivity extends Activity {
+    private static final int[] WATCH_SEC = {3, 5, 10, 30};
+    private static final int[] OFF_MIN = {1, 3, 5, 10};
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Runnable> checks = new ArrayList<>();
     private Ui ui;
@@ -132,7 +135,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout testCard(boolean sound) {
         LinearLayout card = ui.card("2. 시험하기");
-        card.addView(ui.text("알람은 확인을 누를 때까지 울리고, 워치는 1분마다 다시 진동합니다.", 14, ui.sub, false),
+        card.addView(ui.text("확인을 누르면 휴대폰과 워치가 함께 멈춥니다. 누르지 않으면 정한 시간 뒤에 저절로 꺼집니다.", 14, ui.sub, false),
                 Ui.full(ui.dp(4)));
 
         RadioGroup mode = new RadioGroup(this);
@@ -143,6 +146,8 @@ public class MainActivity extends Activity {
         mode.addView(vibrateOnly);
         mode.check(sound ? withSound.getId() : vibrateOnly.getId());
         card.addView(mode, Ui.full(ui.dp(6)));
+        addChoice(card, "워치 진동 간격", WATCH_SEC, "초", "watchSec", 5);
+        addChoice(card, "자동 꺼짐", OFF_MIN, "분", "offMin", 3);
 
         LinearLayout row = ui.row();
         row.addView(ui.button("10초 뒤", ui.primary, 0xFFFFFFFF, v -> book("10초 시험", 10, true)), Ui.wrap(0, 0));
@@ -156,6 +161,22 @@ public class MainActivity extends Activity {
                 Ui.wrap(ui.dp(8), 0));
         card.addView(row2, Ui.full(ui.dp(8)));
         return card;
+    }
+
+    /** 숫자 하나를 고르는 줄. 고른 값은 앱을 다시 열어도 남는다. */
+    private void addChoice(LinearLayout card, String name, int[] values, String unit, String key, int def) {
+        card.addView(ui.text(name, 15, ui.ink, true), Ui.full(ui.dp(8)));
+        RadioGroup group = new RadioGroup(this);
+        group.setOrientation(LinearLayout.HORIZONTAL);
+        int saved = getPreferences(MODE_PRIVATE).getInt(key, def);
+        for (int value : values) {
+            RadioButton r = radio(value + unit);
+            r.setPadding(ui.dp(2), 0, 0, 0);
+            r.setOnClickListener(v -> getPreferences(MODE_PRIVATE).edit().putInt(key, value).apply());
+            group.addView(r, new RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (value == saved) group.check(r.getId());
+        }
+        card.addView(group, Ui.full(0));
     }
 
     private RadioButton radio(String s) {
@@ -225,6 +246,8 @@ public class MainActivity extends Activity {
         a.title = title;
         a.ring = ring;
         a.sound = withSound.isChecked();
+        a.watchSec = getPreferences(MODE_PRIVATE).getInt("watchSec", a.watchSec);
+        a.offMin = getPreferences(MODE_PRIVATE).getInt("offMin", a.offMin);
         Scheduler.set(this, a);
         Store.log(this, "'" + title + "' 예약함" + (ring ? (a.sound ? " (소리+진동)" : " (진동만)") : ""));
         Toast.makeText(this, title + " 예약함", Toast.LENGTH_SHORT).show();

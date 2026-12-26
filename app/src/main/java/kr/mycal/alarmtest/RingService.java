@@ -15,12 +15,9 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
-/** 확인을 누를 때까지 소리와 진동을 내고, 1분마다 워치를 다시 진동시킨다. */
+/** 소리와 진동을 내고 정한 간격마다 워치를 다시 진동시킨다. 정한 시간 동안 확인하지 않으면 꺼진다. */
 public class RingService extends Service {
     static final int SNOOZE_MIN = 5;
-    private static final long WATCH_EVERY_MS = 60_000;
-    private static final long GIVE_UP_MS = 10 * 60_000;
-    private static final int MAX_RETRIES = 2;
 
     private static RingService running;
 
@@ -47,7 +44,6 @@ public class RingService extends Service {
         Notis.cancelWatch(c);
         if (snoozeMin > 0) {
             a.ringing = false;
-            a.retries = 0;
             a.at = System.currentTimeMillis() + snoozeMin * 60_000L;
             Scheduler.set(c, a);
             Store.log(c, where + "에서 '" + snoozeMin + "분 뒤 다시' 누름");
@@ -96,7 +92,7 @@ public class RingService extends Service {
         watchCount = 0;
         wakeLock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alarmtest:ring");
-        wakeLock.acquire(GIVE_UP_MS + 60_000);
+        wakeLock.acquire((a.offMin + 1) * 60_000L);
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -106,9 +102,10 @@ public class RingService extends Service {
         if (vibrator != null) {
             vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 900, 500}, 0), attrs);
         }
-        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (a.sound ? "소리+진동" : "진동만") + ")");
+        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (a.sound ? "소리+진동" : "진동만")
+                + ", 워치 " + a.watchSec + "초마다, " + a.offMin + "분 뒤 꺼짐)");
         handler.post(watchTick);
-        handler.postDelayed(giveUp, GIVE_UP_MS);
+        handler.postDelayed(giveUp, a.offMin * 60_000L);
     }
 
     private void startSound(AudioAttributes attrs) {
@@ -132,8 +129,7 @@ public class RingService extends Service {
             if (current == null) return;
             watchCount++;
             Notis.watch(RingService.this, current, watchCount);
-            Store.log(RingService.this, "워치용 알림 " + watchCount + "번째 보냄");
-            handler.postDelayed(this, WATCH_EVERY_MS);
+            handler.postDelayed(this, current.watchSec * 1000L);
         }
     };
 
@@ -142,20 +138,13 @@ public class RingService extends Service {
         if (a == null) return;
         stopRinging();
         Notis.cancelWatch(this);
-        a.ringing = false;
-        if (a.retries < MAX_RETRIES) {
-            a.retries++;
-            a.at = System.currentTimeMillis() + SNOOZE_MIN * 60_000L;
-            Scheduler.set(this, a);
-            Store.log(this, "10분 동안 확인 없음 → " + SNOOZE_MIN + "분 뒤 다시 울림");
-        } else {
-            Store.remove(this, a.id);
-            Notis.missed(this, a);
-            Store.log(this, "'" + a.title + "' 끝까지 확인하지 않음");
-        }
+        Store.remove(this, a.id);
+        Notis.missed(this, a);
+        Store.log(this, "'" + a.title + "' 확인 안 함 → " + a.offMin + "분이 지나 꺼짐");
     };
 
     private void stopRinging() {
+        Store.log(this, "워치용 알림을 모두 " + watchCount + "번 보냄");
         release();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
