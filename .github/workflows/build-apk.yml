@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: 예전 시험 앱 코드가 남아 있으면 뺀다
+        run: rm -rf app/src/main/java/kr/mycal/alarmtest
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -24,20 +27,17 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: APK 만들기
+      - name: 자동 검사와 APK 만들기
         env:
           BUILD_NO: ${{ github.run_number }}
-        run: gradle --no-daemon assembleRelease
-
-      - name: 이름 바꾸기
-        run: cp app/build/outputs/apk/release/app-release.apk "alarm-test-0.${{ github.run_number }}.apk"
+        run: gradle --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Releases에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "v0.${{ github.run_number }}"
-          "alarm-test-0.${{ github.run_number }}.apk"
-          --target "$GITHUB_SHA"
-          --title "알람 시험 앱 0.${{ github.run_number }}"
-          --notes "아래 Assets에서 alarm-test-0.${{ github.run_number }}.apk 파일을 휴대폰으로 받아 설치하세요."
+          VERSION: 1.${{ github.run_number }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "LinkCal-$VERSION.apk"
+          gh release create "v$VERSION" "LinkCal-$VERSION.apk" --latest --target "$GITHUB_SHA" \
+            --title "내 달력 앱 $VERSION" \
+            --notes "아래 Assets에서 LinkCal-$VERSION.apk 파일을 휴대폰으로 받아 설치하세요."
