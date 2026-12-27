@@ -108,6 +108,7 @@ public class AlarmActivity extends Activity {
         body.addView(settingsCard(), Ui.full(ui.dp(14)));
         body.addView(bookedCard(), Ui.full(ui.dp(14)));
         body.addView(testCard(sound), Ui.full(ui.dp(14)));
+        body.addView(backupCard(), Ui.full(ui.dp(14)));
         body.addView(updateCard(), Ui.full(ui.dp(14)));
         body.addView(logCard(), Ui.full(ui.dp(14)));
 
@@ -219,6 +220,13 @@ public class AlarmActivity extends Activity {
         LinearLayout card = ui.card("다음 알람");
         booked = ui.text("", 15, ui.ink, false);
         card.addView(booked, Ui.full(ui.dp(6)));
+        return card;
+    }
+
+    private LinearLayout backupCard() {
+        LinearLayout card = ui.card("백업");
+        card.addView(ui.text("자동 백업을 설정하고, 저장한 백업 파일을 보거나 지웁니다.", 14, ui.sub, false), Ui.full(ui.dp(4)));
+        card.addView(ui.button("백업 열기", ui.primary, 0xFFFFFFFF, v -> startActivity(new Intent(this, BackupActivity.class))), Ui.wrap(0, ui.dp(10)));
         return card;
     }
 

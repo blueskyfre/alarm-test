@@ -43,6 +43,12 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <!-- 백업 파일 보기와 지우기, 자동 백업 설정 -->
+        <activity
+            android:name=".BackupActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
         <service
             android:name=".SyncJob"
             android:exported="false"
@@ -68,6 +74,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:turnScreenOn="true" />

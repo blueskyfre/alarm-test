@@ -36,6 +36,7 @@ final class Sync {
         Context c = context.getApplicationContext();
         LINE.execute(() -> {
             String problem = run(c, why);
+            if (problem.isEmpty()) Backups.autoIfDue(c);    // 인터넷이 되는 것을 확인했으므로 이어서 백업한다.
             if (done != null) MAIN.post(() -> done.accept(problem));
         });
     }

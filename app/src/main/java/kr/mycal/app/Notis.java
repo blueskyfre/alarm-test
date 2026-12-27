@@ -12,6 +12,7 @@ import android.net.Uri;
 final class Notis {
     static final int RING_ID = 1;
     private static final int NOTICE_ID = 2;
+    private static final int BACKUP_ID = 3;
     private static final int MISSED_BASE = 100_000;
     private static final int WATCH_A = 11;
     private static final int WATCH_B = 12;
@@ -21,6 +22,7 @@ final class Notis {
     private static final String CH_NOTICE = "notice";
     private static final String CH_VIBRATE = "vibrate";
     private static final String CH_MISSED = "missed";
+    private static final String CH_BACKUP = "backup";
 
     private Notis() { }
 
@@ -55,6 +57,7 @@ final class Notis {
         nm.createNotificationChannel(notice);
         nm.createNotificationChannel(vibrate);
         nm.createNotificationChannel(missed);
+        nm.createNotificationChannel(new NotificationChannel(CH_BACKUP, "백업 안내", NotificationManager.IMPORTANCE_LOW));
     }
 
     private static Notification.Builder base(Context c, String channel) {
@@ -100,6 +103,8 @@ final class Notis {
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
+                .setColor(0xFF22365C)
+                .setColorized(true)    // 울리는 동안의 메시지를 남색 바탕으로 칠해 눈에 띄게 한다
                 .setLocalOnly(true)
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
@@ -149,6 +154,17 @@ final class Notis {
                 .setContentTitle("확인 안 함: " + a.title)
                 .setContentText(a.info.isEmpty() ? "알람을 확인하지 못했습니다" : a.info)
                 .setContentIntent(open(c, MainActivity.class))
+                .setAutoCancel(true)
+                .build());
+    }
+
+    /** 오랫동안 자동 백업을 하지 못했을 때. 급한 일이 아니므로 소리 없이 남긴다. */
+    static void backupLate(Context c, String why) {
+        c.getSystemService(NotificationManager.class).notify(BACKUP_ID, base(c, CH_BACKUP)
+                .setContentTitle("열흘 넘게 백업하지 못했습니다")
+                .setContentText(why)
+                .setStyle(new Notification.BigTextStyle().bigText(why))
+                .setContentIntent(open(c, BackupActivity.class))
                 .setAutoCancel(true)
                 .build());
     }

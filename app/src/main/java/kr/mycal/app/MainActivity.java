@@ -3,16 +3,13 @@ package kr.mycal.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
-import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -29,12 +26,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import org.json.JSONException;
-
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.URLDecoder;
 
 /** 달력 화면. 달력 사이트를 그대로 띄우고, 달력이 바뀌면 알람을 다시 맞춘다. */
 public class MainActivity extends Activity {
@@ -135,7 +126,8 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             if ("linkcal".equals(uri.getScheme())) {
-                startActivity(new Intent(MainActivity.this, AlarmActivity.class));
+                boolean backup = "linkcal:backup".equals(uri.toString());
+                startActivity(new Intent(MainActivity.this, backup ? BackupActivity.class : AlarmActivity.class));
                 return true;
             }
             if (Api.BASE.equals(uri.getScheme() + "://" + uri.getAuthority())) return false;
@@ -233,28 +225,15 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /** 설정 화면의 '백업 받기'를 누르면 다운로드 폴더에 저장한다. */
+    /** 설정 화면의 '지금 백업'을 누르면 백업 폴더에 저장한다. */
     private void saveBackup() {
         new Thread(() -> {
             String message;
             try {
-                Api.Reply r = Api.backup();
-                int at = r.disposition == null ? -1 : r.disposition.indexOf("filename*=UTF-8''");
-                String name = at < 0 ? "backup.json" : URLDecoder.decode(r.disposition.substring(at + 17), "UTF-8");
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new IOException("insert");
-                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    if (out == null) throw new IOException("open");
-                    out.write(r.body);
-                }
-                message = "다운로드 폴더에 저장했습니다: " + name;
-            } catch (Api.ApiException e) {
+                message = "저장했습니다: " + Backups.save(this, false);
+            } catch (Backups.BackupException e) {
                 message = e.getMessage();
-            } catch (IOException | JSONException e) {
+            } catch (RuntimeException e) {
                 message = "백업 파일을 저장하지 못했습니다";
             }
             String text = message;
