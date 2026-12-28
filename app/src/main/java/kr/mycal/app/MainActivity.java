@@ -34,8 +34,9 @@ public class MainActivity extends Activity {
             + "if(document.querySelector('.off-menu')){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return 1}"
             + "var x=document.querySelector('dialog[open] .modal-close');if(x){setTimeout(function(){x.click()},0);return 1}"
             + "var m=document.querySelector('.memo-back');if(m&&m.offsetParent){setTimeout(function(){m.click()},0);return 1}"
-            + "var n=document.querySelectorAll('.phone-nav button');var l=n[n.length-1];"
-            + "if(location.pathname==='/'&&l&&l.textContent==='더보기'&&l.getAttribute('aria-pressed')==='true'){n[0].click();return 1}"
+            // 달력 화면의 '알람'이나 '더보기'를 보고 있으면 달력으로 돌아간다.
+            + "var n=document.querySelector('.phone-nav button');"
+            + "if(location.pathname==='/'&&n&&n.textContent==='달력'&&n.getAttribute('aria-pressed')==='false'){n.click();return 1}"
             + "return location.pathname==='/'||location.pathname==='/login'?2:0})()";
 
     private final Handler handler = new Handler(Looper.getMainLooper());

@@ -146,7 +146,7 @@ public class RingActivity extends Activity {
         later.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), ui.box(0xFF3B5380, 29, 0), null));
         later.setPadding(ui.dp(30), 0, ui.dp(30), 0);
         root.addView(later, Ui.wrap(0, ui.dp(14)));
-        TextView hint = ui.text("확인을 누르면 워치에서도 함께 멈춥니다. 누르지 않으면 " + a.offMin + "분 뒤 꺼집니다.", 13, 0xFF9FB2D3, false);
+        TextView hint = ui.text(RingService.isQuiet() ? "휴대폰이 무음 모드라 소리와 진동 없이 화면으로만 알립니다. 화면은 곧 꺼집니다." : "확인을 누르면 워치에서도 함께 멈춥니다. 누르지 않으면 " + a.offMin + "분 뒤 꺼집니다.", 13, 0xFF9FB2D3, false);
         hint.setGravity(Gravity.CENTER);
         root.addView(hint, Ui.wrap(0, ui.dp(16)));
         setContentView(root);

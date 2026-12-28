@@ -17,13 +17,19 @@ import android.os.PowerManager;
 import android.os.UserManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.Settings;
 
 /**
  * 소리와 진동을 내고 정한 간격마다 워치를 다시 진동시킨다. 정한 시간 동안 확인하지 않으면 꺼진다.
- * 휴대폰이 진동이나 무음이면 알람 설정이 '소리+진동'이어도 진동만 울린다.
+ * 휴대폰 상태가 알람 설정보다 먼저다. 진동 모드이면 '소리+진동' 알람도 진동만 울리고,
+ * 무음 모드이면 소리도 진동도 없이(워치 포함) 화면만 잠깐씩 켜서 알린다.
  */
 public class RingService extends Service {
     static final int SNOOZE_MIN = 5;
+    /** 무음 모드에서 화면을 켜는 횟수, 한 번에 켜 두는 시간, 켜는 간격. 계속 켜 두면 배터리를 많이 쓴다. */
+    private static final int QUIET_SHOWS = 2;
+    private static final long QUIET_ON_MS = 10_000;
+    private static final long QUIET_EVERY_MS = 60_000;
 
     private static RingService running;
 
@@ -34,19 +40,31 @@ public class RingService extends Service {
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
     private boolean watchingMode;
+    private boolean quiet;
+    private int quietCount;
 
-    /** 울리는 도중에 휴대폰을 진동이나 무음으로 바꾸면 소리를 끈다. */
+    /** 울리는 도중에 휴대폰을 진동이나 무음으로 바꾸면 바로 따른다. */
     private final BroadcastReceiver modeChanged = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent intent) {
-            if (player == null || soundAllowed()) return;
-            stopSound();
-            Store.log(c, "휴대폰이 " + modeName() + " 모드로 바뀜 → 소리를 끄고 진동만 울림");
+            if (current == null || quiet) return;
+            if (mode() == AudioManager.RINGER_MODE_SILENT) {
+                Store.log(c, "휴대폰이 무음 모드로 바뀜 → 소리와 진동을 끄고 화면으로만 알림");
+                goQuiet();
+            } else if (player != null && mode() == AudioManager.RINGER_MODE_VIBRATE) {
+                stopSound();
+                Store.log(c, "휴대폰이 진동 모드로 바뀜 → 소리를 끄고 진동만 울림");
+            }
         }
     };
 
     static boolean isRinging(int id) {
         return running != null && running.current != null && running.current.id == id;
+    }
+
+    /** 휴대폰이 무음 모드라 화면으로만 알리는 중인지 */
+    static boolean isQuiet() {
+        return running != null && running.quiet;
     }
 
     static Alarm currentAlarm() {
@@ -118,41 +136,76 @@ public class RingService extends Service {
         wakeLock = getSystemService(PowerManager.class)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "linkcal:ring");
         wakeLock.acquire((a.offMin + 1) * 60_000L);
+        registerReceiver(modeChanged, new IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION));
+        watchingMode = true;
+        if (getSystemService(UserManager.class).isUserUnlocked()) Remote.start(this, a);
+        if (mode() == AudioManager.RINGER_MODE_SILENT) {
+            Store.log(this, "'" + a.title + "' 휴대폰이 무음 모드라 화면으로만 알림");
+            goQuiet();
+            return;
+        }
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
-        boolean sound = a.sound && soundAllowed();
-        if (sound) {
-            startSound(attrs);
-            registerReceiver(modeChanged, new IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION));
-            watchingMode = true;
-        }
+        boolean sound = a.sound && mode() == AudioManager.RINGER_MODE_NORMAL;
+        if (sound) startSound(attrs);
         vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) {
             vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 900, 500}, 0), attrs);
         }
-        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (sound ? "소리+진동" : a.sound ? "휴대폰이 " + modeName() + " 모드라 진동만" : "진동만")
+        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (sound ? "소리+진동" : a.sound ? "휴대폰이 진동 모드라 진동만" : "진동만")
                 + ", 워치 " + a.watchSec + "초마다, " + a.offMin + "분 뒤 꺼짐)");
         handler.post(() -> RingActivity.show(this));
         handler.post(watchTick);
-        if (getSystemService(UserManager.class).isUserUnlocked()) Remote.start(this, a);
         handler.postDelayed(giveUp, a.offMin * 60_000L);
     }
 
-    /** 휴대폰이 소리 모드일 때만 소리를 낸다. */
-    private boolean soundAllowed() {
-        return getSystemService(AudioManager.class).getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+    private int mode() {
+        return getSystemService(AudioManager.class).getRingerMode();
     }
 
-    private String modeName() {
-        return getSystemService(AudioManager.class).getRingerMode() == AudioManager.RINGER_MODE_VIBRATE ? "진동" : "무음";
+    /** 소리와 진동을 모두 끄고, 화면만 정한 횟수만큼 잠깐씩 켠다. */
+    private void goQuiet() {
+        handler.removeCallbacksAndMessages(null);
+        quiet = true;
+        quietCount = 0;
+        stopSound();
+        stopVibration();
+        Notis.cancelWatch(this);
+        handler.post(quietShow);
     }
+
+    private final Runnable quietShow = new Runnable() {
+        @Override
+        public void run() {
+            if (current == null) return;
+            quietCount++;
+            // 첫 번째는 알람을 시작할 때 띄운 알림이 화면을 켠다. 두 번째는 화면을 직접 열 수 없는 휴대폰이면 알림을 한 번 더 띄운다.
+            if (quietCount > 1 && !Settings.canDrawOverlays(RingService.this)) Notis.quietAgain(RingService.this, current);
+            RingActivity.show(RingService.this);
+            handler.postDelayed(quietHide, QUIET_ON_MS);
+        }
+    };
+
+    private final Runnable quietHide = () -> {
+        Notis.cancelQuiet(this);
+        RingActivity.closeIfOpen();
+        if (quietCount < QUIET_SHOWS) handler.postDelayed(quietShow, QUIET_EVERY_MS - QUIET_ON_MS);
+        else end("무음 모드라 화면만 " + quietCount + "번 켬");
+    };
 
     private void stopSound() {
         if (player != null) {
             player.release();
             player = null;
+        }
+    }
+
+    private void stopVibration() {
+        if (vibrator != null) {
+            vibrator.cancel();
+            vibrator = null;
         }
     }
 
@@ -182,17 +235,22 @@ public class RingService extends Service {
     };
 
     private final Runnable giveUp = () -> {
+        if (current != null) end(current.offMin + "분이 지나 꺼짐");
+    };
+
+    /** 확인하지 않은 채로 끝낸다. 알림 목록에 소리 없이 남긴다. */
+    private void end(String why) {
         Alarm a = current;
         if (a == null) return;
         stopRinging();
         Notis.cancelWatch(this);
         Store.remove(this, a.id);
         Notis.missed(this, a);
-        Store.log(this, "'" + a.title + "' 확인 안 함 → " + a.offMin + "분이 지나 꺼짐");
-    };
+        Store.log(this, "'" + a.title + "' 확인 안 함 → " + why);
+    }
 
     private void stopRinging() {
-        Store.log(this, "워치용 알림을 모두 " + watchCount + "번 보냄");
+        if (watchCount > 0) Store.log(this, "워치용 알림을 모두 " + watchCount + "번 보냄");
         release();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
@@ -207,10 +265,9 @@ public class RingService extends Service {
             watchingMode = false;
         }
         stopSound();
-        if (vibrator != null) {
-            vibrator.cancel();
-            vibrator = null;
-        }
+        stopVibration();
+        if (quiet) Notis.cancelQuiet(this);
+        quiet = false;
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         current = null;
         if (running == this) running = null;

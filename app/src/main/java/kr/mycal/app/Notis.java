@@ -13,6 +13,7 @@ final class Notis {
     static final int RING_ID = 1;
     private static final int NOTICE_ID = 2;
     private static final int BACKUP_ID = 3;
+    private static final int QUIET_ID = 4;
     private static final int MISSED_BASE = 100_000;
     private static final int WATCH_A = 11;
     private static final int WATCH_B = 12;
@@ -99,7 +100,7 @@ final class Notis {
         PendingIntent open = ringScreen(c);
         return base(c, CH_RING)
                 .setContentTitle(a == null ? "알람" : a.title)
-                .setContentText(a == null || a.info.isEmpty() ? "알람이 울리고 있습니다" : a.info)
+                .setContentText(a == null || a.info.isEmpty() ? "알람 시각입니다" : a.info)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setOngoing(true)
@@ -111,6 +112,15 @@ final class Notis {
                 .addAction(button(c, "확인", action(c, AlarmReceiver.CONFIRM, id, "휴대폰 알림")))
                 .addAction(button(c, "5분 뒤 다시", action(c, AlarmReceiver.SNOOZE, id, "휴대폰 알림")))
                 .build();
+    }
+
+    /** 무음 모드에서 화면을 다시 켜려고 띄우는 알림. 화면이 꺼질 때 함께 지운다. */
+    static void quietAgain(Context c, Alarm a) {
+        c.getSystemService(NotificationManager.class).notify(QUIET_ID, ringing(c, a));
+    }
+
+    static void cancelQuiet(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(QUIET_ID);
     }
 
     /**
