@@ -39,5 +39,5 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk "LinkCal-$VERSION.apk"
           gh release create "v$VERSION" "LinkCal-$VERSION.apk" --latest --target "$GITHUB_SHA" \
-            --title "내 달력 앱 $VERSION" \
+            --title "LinkCal $VERSION" \
             --notes "아래 Assets에서 LinkCal-$VERSION.apk 파일을 휴대폰으로 받아 설치하세요."
