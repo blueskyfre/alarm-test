@@ -1,8 +1,10 @@
 package kr.mycal.app;
 
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -16,7 +18,10 @@ import android.os.UserManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 
-/** 소리와 진동을 내고 정한 간격마다 워치를 다시 진동시킨다. 정한 시간 동안 확인하지 않으면 꺼진다. */
+/**
+ * 소리와 진동을 내고 정한 간격마다 워치를 다시 진동시킨다. 정한 시간 동안 확인하지 않으면 꺼진다.
+ * 휴대폰이 진동이나 무음이면 알람 설정이 '소리+진동'이어도 진동만 울린다.
+ */
 public class RingService extends Service {
     static final int SNOOZE_MIN = 5;
 
@@ -28,6 +33,17 @@ public class RingService extends Service {
     private MediaPlayer player;
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
+    private boolean watchingMode;
+
+    /** 울리는 도중에 휴대폰을 진동이나 무음으로 바꾸면 소리를 끈다. */
+    private final BroadcastReceiver modeChanged = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (player == null || soundAllowed()) return;
+            stopSound();
+            Store.log(c, "휴대폰이 " + modeName() + " 모드로 바뀜 → 소리를 끄고 진동만 울림");
+        }
+    };
 
     static boolean isRinging(int id) {
         return running != null && running.current != null && running.current.id == id;
@@ -106,17 +122,38 @@ public class RingService extends Service {
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build();
-        if (a.sound) startSound(attrs);
+        boolean sound = a.sound && soundAllowed();
+        if (sound) {
+            startSound(attrs);
+            registerReceiver(modeChanged, new IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION));
+            watchingMode = true;
+        }
         vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) {
             vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 900, 500}, 0), attrs);
         }
-        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (a.sound ? "소리+진동" : "진동만")
+        Store.log(this, "'" + a.title + "' 울리기 시작 (" + (sound ? "소리+진동" : a.sound ? "휴대폰이 " + modeName() + " 모드라 진동만" : "진동만")
                 + ", 워치 " + a.watchSec + "초마다, " + a.offMin + "분 뒤 꺼짐)");
         handler.post(() -> RingActivity.show(this));
         handler.post(watchTick);
         if (getSystemService(UserManager.class).isUserUnlocked()) Remote.start(this, a);
         handler.postDelayed(giveUp, a.offMin * 60_000L);
+    }
+
+    /** 휴대폰이 소리 모드일 때만 소리를 낸다. */
+    private boolean soundAllowed() {
+        return getSystemService(AudioManager.class).getRingerMode() == AudioManager.RINGER_MODE_NORMAL;
+    }
+
+    private String modeName() {
+        return getSystemService(AudioManager.class).getRingerMode() == AudioManager.RINGER_MODE_VIBRATE ? "진동" : "무음";
+    }
+
+    private void stopSound() {
+        if (player != null) {
+            player.release();
+            player = null;
+        }
     }
 
     private void startSound(AudioAttributes attrs) {
@@ -165,10 +202,11 @@ public class RingService extends Service {
     private void release() {
         Remote.stop();
         handler.removeCallbacksAndMessages(null);
-        if (player != null) {
-            player.release();
-            player = null;
+        if (watchingMode) {
+            unregisterReceiver(modeChanged);
+            watchingMode = false;
         }
+        stopSound();
         if (vibrator != null) {
             vibrator.cancel();
             vibrator = null;
