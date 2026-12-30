@@ -48,6 +48,11 @@ final class Api {
         return json(send("GET", "/api/v1/device-sync" + (cursor.isEmpty() ? "" : "?since=" + cursor), key, null));
     }
 
+    /** 연결 키로 위젯에 보일 일정을 받는다. sign이 그대로이면 바뀐 것이 없다는 답만 온다. */
+    static JSONObject calendar(String key, String sign) throws IOException, JSONException {
+        return json(send("GET", "/api/v1/device-calendar" + (sign.isEmpty() ? "" : "?sign=" + sign), key, null));
+    }
+
     /** 바로 전달을 받을 주소를 알린다. */
     static void push(String key, String token) throws IOException, JSONException {
         send("POST", "/api/v1/device-push", key, new JSONObject().put("token", token).toString());

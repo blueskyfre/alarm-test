@@ -49,6 +49,46 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <!-- 홈 화면 위젯 -->
+        <receiver
+            android:name=".CalendarWidget"
+            android:exported="false"
+            android:label="LinkCal 달력">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_widget" />
+        </receiver>
+
+        <service
+            android:name=".WidgetRows"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- 위젯에서 날짜를 누르면 뜨는 그날 일정 창 -->
+        <activity
+            android:name=".DayActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/DayTheme" />
+
+        <activity
+            android:name=".WidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".SyncJob"
             android:exported="false"

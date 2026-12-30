@@ -5,4 +5,12 @@
         <item name="android:statusBarColor">@color/bar</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <!-- 홈 화면 위에 뜨는 그날 일정 창. 바탕을 어둡게 하지 않는다. -->
+    <style name="DayTheme" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

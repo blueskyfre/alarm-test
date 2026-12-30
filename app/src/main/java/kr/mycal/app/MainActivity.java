@@ -3,6 +3,7 @@ package kr.mycal.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -45,6 +46,7 @@ public class MainActivity extends Activity {
     private View problem;
     private boolean failed;
     private boolean asked;
+    private String wanted = "";    // 위젯에서 누른 것을 여는 주소
 
     @Override
     protected void onCreate(Bundle state) {
@@ -69,8 +71,41 @@ public class MainActivity extends Activity {
         problem.setVisibility(View.GONE);
         root.addView(problem);
         setContentView(root);
-        if (state == null || web.restoreState(state) == null) web.loadUrl(Api.BASE + "/");
+        // 최근 앱 목록에서 다시 열었을 때는 전에 위젯에서 누른 것을 또 열지 않는다.
+        String path = state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 ? path(getIntent()) : "";
+        if (state == null || web.restoreState(state) == null) web.loadUrl(Api.BASE + (path.isEmpty() ? "/" : path));
         SyncJob.start(this);
+    }
+
+    /** 위젯에서 일정이나 '+'를 눌러 앱을 열 때 쓴다. */
+    static Intent open(Context c, String date, String entry, boolean add) {
+        return new Intent(c, MainActivity.class).setAction(Intent.ACTION_VIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("date", date).putExtra("open", entry).putExtra("add", add);
+    }
+
+    private static String path(Intent i) {
+        return WidgetRules.path(i.getStringExtra("date"), i.getStringExtra("open"), i.getBooleanExtra("add", false));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        wanted = path(intent);    // 화면이 다시 켜진 뒤(onResume)에 연다.
+    }
+
+    /** 달력 화면이 떠 있으면 달력에 맡긴다(쓰던 일정이 있으면 먼저 묻는다). 다른 화면이면 바로 연다. */
+    private void openWanted() {
+        String path = wanted;
+        wanted = "";
+        if (path.isEmpty()) return;
+        if (failed) {
+            web.loadUrl(Api.BASE + path);
+            return;
+        }
+        web.evaluateJavascript("(function(){if(!window.linkcalGo)return 0;window.linkcalGo('" + path + "');return 1})()", result -> {
+            if (!"1".equals(result)) web.loadUrl(Api.BASE + path);
+        });
     }
 
     @Override
@@ -83,6 +118,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        openWanted();
         if (RingService.currentAlarm() != null) RingActivity.show(this);
         if (!Store.deviceKey(this).isEmpty()) {
             Sync.request(this, "앱 열기", null);
