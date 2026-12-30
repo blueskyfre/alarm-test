@@ -117,10 +117,13 @@ public class WidgetRulesTest {
 
     @Test
     public void 고르지_않은_캘린더와_휴일을_뺀다() {
-        WidgetEntry h = day("h", "2027-01-12", "2027-01-12");
-        h.group = "holiday";
-        List<WidgetEntry> all = List.of(h, day("a", "2027-01-12", "2027-01-12"));
-        assertEquals("a", ids(WidgetRules.shown(all, Set.of("holiday"))));
+        WidgetEntry legal = day("legal-2027-01-12", "2027-01-12", "2027-01-12");
+        legal.group = "holiday";
+        WidgetEntry own = day("own", "2027-01-12", "2027-01-12");
+        own.group = "holiday";
+        List<WidgetEntry> all = List.of(legal, own, day("a", "2027-01-12", "2027-01-12"));
+        assertEquals("own,a", ids(WidgetRules.shown(all, Set.of("holiday"))));    // 직접 넣은 휴일은 남는다.
+        assertEquals("legal-2027-01-12,own", ids(WidgetRules.shown(all, Set.of("c1"))));
         assertEquals(1, WidgetRules.count(all, LocalDate.parse("2027-01-12")));
     }
 

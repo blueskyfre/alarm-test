@@ -36,6 +36,11 @@ final class WidgetEntry {
         return "holiday".equals(group);
     }
 
+    /** 법정 공휴일. 직접 넣은 휴일이면 false */
+    boolean legal() {
+        return holiday() && id.startsWith("legal-");
+    }
+
     boolean on(String day) {
         return first.compareTo(day) <= 0 && day.compareTo(last) <= 0;
     }

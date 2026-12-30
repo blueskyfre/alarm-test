@@ -48,10 +48,10 @@ final class WidgetRules {
         return (int) (ChronoUnit.DAYS.between(gridStart(month), month.atEndOfMonth()) / 7) + 1;
     }
 
-    /** 고르지 않은 캘린더를 뺀다. */
+    /** 고르지 않은 캘린더를 뺀다. 공휴일을 꺼도 직접 넣은 휴일은 달력 화면처럼 남긴다. */
     static List<WidgetEntry> shown(List<WidgetEntry> all, Collection<String> off) {
         List<WidgetEntry> list = new ArrayList<>();
-        for (WidgetEntry e : all) if (!off.contains(e.group)) list.add(e);
+        for (WidgetEntry e : all) if (!off.contains(e.group) || (e.holiday() && !e.legal())) list.add(e);
         return list;
     }
 
@@ -141,7 +141,7 @@ final class WidgetRules {
 
     static String when(WidgetEntry e) {
         String s;
-        if (e.holiday()) s = e.id.startsWith("legal-") ? "공휴일" : "휴일";
+        if (e.holiday()) s = e.legal() ? "공휴일" : "휴일";
         else if ("anniv".equals(e.group)) return "기념일";
         else if (!e.start.isEmpty()) {
             // 자정에 끝나는 일정은 last가 전날이다.
