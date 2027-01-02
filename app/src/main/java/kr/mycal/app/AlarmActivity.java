@@ -35,7 +35,7 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-/** 알람 점검: 달력 연결, 휴대폰 설정, 다음 알람, 시험, 업데이트, 기록. */
+/** 알람 점검: 달력 연결, 휴대폰 설정, 알람 소리, 다음 알람, 시험, 업데이트, 기록. */
 public class AlarmActivity extends Activity {
     private static final int MAX_SHOWN = 10;
 
@@ -44,6 +44,7 @@ public class AlarmActivity extends Activity {
     private Ui ui;
     private RadioButton withSound;
     private TextView booked;
+    private TextView sound;
     private TextView log;
     private Button cancelTests;
     private TextView link;
@@ -106,6 +107,7 @@ public class AlarmActivity extends Activity {
         body.setPadding(ui.dp(14), 0, ui.dp(14), ui.dp(28));
         body.addView(linkCard(), Ui.full(ui.dp(14)));
         body.addView(settingsCard(), Ui.full(ui.dp(14)));
+        body.addView(soundCard(), Ui.full(ui.dp(14)));
         body.addView(bookedCard(), Ui.full(ui.dp(14)));
         body.addView(testCard(sound), Ui.full(ui.dp(14)));
         body.addView(backupCard(), Ui.full(ui.dp(14)));
@@ -223,6 +225,14 @@ public class AlarmActivity extends Activity {
         return card;
     }
 
+    private LinearLayout soundCard() {
+        LinearLayout card = ui.card("알람 소리");
+        sound = ui.text("", 15, ui.ink, false);
+        card.addView(sound, Ui.full(ui.dp(6)));
+        card.addView(ui.button("소리 고르기", ui.primary, 0xFFFFFFFF, v -> startActivity(new Intent(this, SoundActivity.class))), Ui.wrap(0, ui.dp(10)));
+        return card;
+    }
+
     private LinearLayout backupCard() {
         LinearLayout card = ui.card("백업");
         card.addView(ui.text("자동 백업을 설정하고, 저장한 백업 파일을 보거나 지웁니다.", 14, ui.sub, false), Ui.full(ui.dp(4)));
@@ -256,6 +266,7 @@ public class AlarmActivity extends Activity {
     private void refresh() {
         for (Runnable r : checks) r.run();
         refreshLink();
+        setIfChanged(sound, Sounds.picked(this).name);
         long now = System.currentTimeMillis();
         SimpleDateFormat f = new SimpleDateFormat("M월 d일 (E) HH:mm", Locale.KOREA);
         StringBuilder sb = new StringBuilder();

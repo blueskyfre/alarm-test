@@ -144,12 +144,9 @@ public class RingService extends Service {
             goQuiet();
             return;
         }
-        AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
+        AudioAttributes attrs = Sounds.attributes();
         boolean sound = a.sound && mode() == AudioManager.RINGER_MODE_NORMAL;
-        if (sound) startSound(attrs);
+        if (sound) startSound();
         vibrator = getSystemService(Vibrator.class);
         if (vibrator != null) {
             vibrator.vibrate(VibrationEffect.createWaveform(new long[]{0, 900, 500}, 0), attrs);
@@ -209,19 +206,33 @@ public class RingService extends Service {
         }
     }
 
-    private void startSound(AudioAttributes attrs) {
+    private void startSound() {
         AudioManager audio = getSystemService(AudioManager.class);
         if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
             Store.log(this, "주의: 휴대폰의 알람 음량이 0");
         }
-        try {
-            player = MediaPlayer.create(this, R.raw.alarm, attrs, audio.generateAudioSessionId());
-            if (player == null) throw new IllegalStateException("player");
-            player.setLooping(true);
-            player.start();
-        } catch (RuntimeException e) {
-            Store.log(this, "오류: 소리를 내지 못함 (" + e.getMessage() + ")");
+        Sounds.Item item = Sounds.picked(this);
+        if (!play(item) && !play(Sounds.spare())) Store.log(this, "오류: 소리를 내지 못함");
+    }
+
+    /** 고른 소리를 되풀이한다. 재생할 수 없으면 false. 울리는 도중에 문제가 생기면 기본 소리로 바꾼다. */
+    private boolean play(Sounds.Item item) {
+        MediaPlayer p = Sounds.open(this, item);
+        if (p == null) {
+            Store.log(this, "'" + item.name + "' 소리를 재생할 수 없음");
+            return false;
         }
+        p.setLooping(true);
+        p.setOnErrorListener((failed, what, extra) -> {
+            if (failed != player) return true;
+            Store.log(this, "'" + item.name + "' 소리가 도중에 멈춤 (" + what + ")");
+            stopSound();
+            if (item != Sounds.spare()) play(Sounds.spare());
+            return true;
+        });
+        player = p;
+        p.start();
+        return true;
     }
 
     private final Runnable watchTick = new Runnable() {
